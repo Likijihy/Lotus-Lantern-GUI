@@ -10,9 +10,9 @@
 
 ## 📸 Скриншоты
 
-| Главное окно | Выбор цвета |
+| Главное окно | Выбор устройства |
 | :---: | :---: |
-| ![Главное окно](screenshots/ui_main.png) | ![Выбор цвета](screenshots/ui_colorpicker.png) |
+| ![Главное окно](screenshots/ui_main.png) | ![Выбор устройства](screenshots/ui_colorpicker.png) |
 
 ---
 
