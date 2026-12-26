@@ -42,7 +42,7 @@ which will contain the following files:
 -  **install_dependencies.bat** 
 
 # 🏆 Credits
-Main Developer: FreeAkrep  
+Main Developer: SmartyDolla  
 Mod Developere: Likijihy  
 
 BLE Command Logic Inspired By:
