@@ -29,7 +29,7 @@ Built with [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) and [
 2. Clone this repo:
 
 ```bash
-git clone https://github.com/FreeAkrep/Lotus-Lantern-GUI
+git clone https://github.com/SmartyDolla/Lotus-Lantern-GUI
 cd Lotus-Lantern-GUI
 ```
 Run _*Build.ps1*_ as administrator  
