@@ -28,7 +28,7 @@ if (!(Get-Command python -ErrorAction SilentlyContinue)) {
     }
 }
 
-pip install pyinstaller customtkinter bleak sounddevice numpy pywin32
+python -m pip install pyinstaller customtkinter bleak sounddevice numpy pywin32 pillow
 
 $buildDir = "build_temp"
 if (Test-Path $buildDir) {
@@ -67,7 +67,7 @@ $pyinstallerArgs = @(
     "--clean"
 )
 
-& pyinstaller @pyinstallerArgs
+python -m PyInstaller @pyinstallerArgs
 
 Set-Location ..
 
@@ -81,88 +81,78 @@ if (Test-Path $distPath) {
     
     Copy-Item (Join-Path $distPath "Lotus Lantern.exe") -Destination $outputDir
     
-    Write-Host "Installing system dependencies for Lotus Lantern..."
-Write-Host
+    Write-Host "Настройка системных зависимостей для Lotus Lantern..."
+    Write-Host
 
-Write-Host "Checking for Visual C++ Redistributable..."
-if (-not (Test-Path "$env:SystemRoot\System32\vcruntime140.dll")) {
-    Write-Host "Installing Visual C++ Redistributable..."
+    Write-Host "Проверка Visual C++ Redistributable..."
+    if (-not (Test-Path "$env:SystemRoot\System32\vcruntime140.dll")) {
+        Write-Host "Установка Visual C++ Redistributable..."
 
-    $vcUrl  = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
-    $vcPath = Join-Path $env:TEMP 'vc_redist.x64.exe'
+        $vcUrl  = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
+        $vcPath = Join-Path $env:TEMP 'vc_redist.x64.exe'
 
-    Invoke-WebRequest -Uri $vcUrl -OutFile $vcPath
-    $p = Start-Process -FilePath $vcPath -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru
-    if ($p.ExitCode -ne 0) {
-        Write-Host "VC++ installer exited with code $($p.ExitCode)." -ForegroundColor Red
+        Invoke-WebRequest -Uri $vcUrl -OutFile $vcPath
+        $p = Start-Process -FilePath $vcPath -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru
+        if ($p.ExitCode -ne 0) {
+            Write-Host "Установщик VC++ завершился с кодом $($p.ExitCode)." -ForegroundColor Red
+        }
+
+        Remove-Item $vcPath -ErrorAction SilentlyContinue
+        Write-Host "Visual C++ Redistributable установлен."
+    } else {
+        Write-Host "Visual C++ Redistributable уже установлен."
     }
 
-    Remove-Item $vcPath -ErrorAction SilentlyContinue
-    Write-Host "Visual C++ Redistributable installed."
-} else {
-    Write-Host "Visual C++ Redistributable is already installed."
-}
+    Write-Host
+    Write-Host "Проверка и запуск службы Bluetooth..."
+    sc.exe config bthserv start= auto | Out-Null
+    net.exe start bthserv 2>&1 | Out-Null
 
-Write-Host
-Write-Host "Ensuring Bluetooth services are running..."
-sc.exe config bthserv start= auto | Out-Null
-net.exe start bthserv 2>&1 | Out-Null
-
-Write-Host
-Write-Host "Granting permissions to Bluetooth..."
-
-Write-Host
-Write-Host "Setup complete! You can now run Lotus Lantern."
-Write-Host "A reboot may be required for audio and Bluetooth features to work properly."
-Write-Host
-Read-Host "Press Enter to continue..."
+    Write-Host
+    Write-Host "Сборка и настройка завершены!"
+    Write-Host "Исполняемый файл: $outputDir\Lotus Lantern.exe"
+    Write-Host "Примечание: для корректной работы Bluetooth и аудио может потребоваться перезагрузка компьютера."
+    Write-Host
+    Read-Host "Нажмите Enter для завершения..."
     
     $readme = @"
 # Lotus Lantern
 
-Application for controlling LED strip via Bluetooth.
+Приложение для управления LED-лентой по Bluetooth (ELK-BLEDOM / ELK-BLEDOB).
 
-## Key Fixes in This Version
-- Fixed LED strip control commands for compiled executable
-- Improved Bluetooth reliability with multiple sending methods
-- Enhanced audio capture for all Windows 11 system configurations
-- Added detailed logging to troubleshoot issues
+## Системные зависимости
+Все необходимые системные компоненты (Visual C++ Redistributable и служба Bluetooth)
+уже были проверены и настроены скриптом сборки build.ps1.
 
-## Requirements
-- Windows 10/11
-- Bluetooth adapter
-- Administrator rights for first run
+## Запуск
+1. Запустите Lotus Lantern.exe.
+2. Если Bluetooth или музыкальный режим не работают, перезагрузите компьютер.
 
-## Installation
-1. Run `install_dependencies.bat` as Administrator
-2. Reboot your computer
-3. Run `Lotus Lantern.exe`
+## Требования
+- Windows 10 / 11
+- Bluetooth-адаптер с поддержкой BLE
+- Для музыкального режима: включённый "Стерео микшер" (Stereo Mix) или loopback-устройство
 
-## Troubleshooting
-If the LED strip doesn't respond:
-1. Run the script as Administrator (dependencies are installed automatically)
-2. Check if your LED strip model is supported (ELK-BLEDOM/ELK-BLEDOB)
-3. Ensure Bluetooth is enabled in Windows Settings
-4. Check logs in %APPDATA%\Lotus Lantern\app.log for detailed errors
+## Решение проблем
+Если лента не отвечает:
+1. Убедитесь, что Bluetooth включён в Windows.
+2. Проверьте, что лента не подключена к телефону или другому приложению.
+3. Проверьте логи в %APPDATA%\Lotus Lantern\app.log.
 
-If music mode doesn't work:
-1. Ensure "Stereo Mix" or loopback audio device is available
-2. Right-click speaker icon > Sounds > Recording tab
-3. Enable "Stereo Mix" or your system audio output device
-4. Set it as default recording device
+Если не работает музыкальный режим:
+1. Откройте настройки звука (Win+R -> mmsys.cpl -> вкладка "Запись").
+2. Включите "Стерео микшер" (Stereo Mix) или устройство захвата системного звука.
 
-(c) 2025 Lotus Lantern
+(c) 2025 Likijihy
 "@
-    $readme | Out-File (Join-Path $outputDir "README.txt") -Encoding ascii
+    $readme | Out-File (Join-Path $outputDir "README.txt") -Encoding utf8
     
-    Write-Host "Build completed successfully!"
-    Write-Host "Executable file is located at: $outputDir\Lotus Lantern.exe"
-    Write-Host "To install dependencies, run: $outputDir\install_dependencies.bat"
+    Write-Host "Сборка успешно завершена!"
+    Write-Host "Готовые файлы находятся в папке: $outputDir"
 } else {
-    Write-Error "Build failed. Check logs in folder $buildDir"
+    Write-Error "Сборка не удалась. Проверьте логи в папке $buildDir"
 }
 
 if (Test-Path $buildDir) {
     Remove-Item $buildDir -Recurse -Force
-
 }

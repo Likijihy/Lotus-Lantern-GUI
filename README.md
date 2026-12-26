@@ -1,59 +1,183 @@
-# 🌸 Lotus Lantern
+# 🌸 Lotus Lantern GUI
 
-A modern Python desktop app to control BLE LED strips wirelessly.  
-Simple, dark-themed UI with system tray support, persistent settings, and effect previews.  
-Built with [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) and [Bleak](https://github.com/hbldh/bleak) and another library.
+**Современный десктопный клиент для Windows для беспроводного управления BLE LED-лентами.**
 
-![UI Screenshot](screenshots/ui_main.png)
-![ColorPicker Screenshot](screenshots/ui_colorpicker.png)
+Приложение позволяет управлять светодиодными лентами на базе контроллеров **ELK-BLEDOM / ELK-BLEDOB** прямо с компьютера: менять цвет и яркость, переключать режимы подсветки, настраивать скорость эффектов и использовать музыкальный режим, реагирующий на системный звук.
 
----
-
-## ✨ Features
-
-- 🔌 Connect to BLE-enabled LED controllers
-- 🎨 Change LED colors with color picker or tray presets
-- 💡 Adjust brightness (scaled 1–5)
-- 🎭 Switch between lighting modes: Static, Fade, Blink, Rainbow, Strobe, Wave
-- ⚡ Adjust effect speed
-- 💾 Remembers last settings on next launch
-- 🔧 Simple JSON-based config
+Интерфейс построен на **CustomTkinter** в тёмной теме, настройки сохраняются между запусками, а при выключении Windows лента автоматически гаснет.
 
 ---
 
-## 📦 Installation (Windows)
+## 📸 Скриншоты
 
-### Option 1: Run from Source (Recommended)
+| Главное окно | Выбор цвета |
+| :---: | :---: |
+| ![Главное окно](screenshots/ui_main.png) | ![Выбор цвета](screenshots/ui_colorpicker.png) |
 
-1. Install Python 3.14+  
-2. Clone this repo:
+---
 
-```bash
-https://github.com/Likijihy/Lotus-Lantern-GUI
-cd Lotus-Lantern-GUI
+## ✨ Возможности
+
+- 🔌 **Поиск и подключение** к BLE-контроллерам LED-лент (ELK-BLEDOM / ELK-BLEDOB).
+- 💡 **Включение и выключение** ленты одним нажатием.
+- 🎨 **Выбор цвета** через системную палитру с предпросмотром текущего цвета.
+- 🔆 **Регулировка яркости** от 0 до 100%.
+- 🎭 **Режимы подсветки**:
+  - Статический
+  - Мерцание
+  - Переливание
+  - Радуга
+  - Стробы
+  - Волна
+  - Музыкальный
+- ⚡ **Настройка скорости эффектов** (1–100).
+- 🎵 **Музыкальный режим** — реакция подсветки на системный звук:
+  - захват аудио через `sounddevice` (Stereo Mix / loopback);
+  - частотный анализ (бас / средние / высокие частоты) с помощью FFT (`numpy`);
+  - регулировка чувствительности;
+  - **5 цветовых алгоритмов**:
+    - Частотный RGB
+    - Общий вайб
+    - Спектр музыки
+    - Пульсирующие волны
+    - Огненный эквалайзер
+- 💾 **Сохранение настроек** (цвет, яркость, режим, скорость, чувствительность и алгоритм) в JSON-конфиге между запусками.
+- 🪟 **Автоматическое выключение ленты** при завершении работы или выключении Windows.
+- 📝 **Логирование** работы приложения для удобной диагностики.
+
+---
+
+## 🖥️ Требования
+
+- **ОС:** Windows 10 / 11 (x64)
+- **Bluetooth:** адаптер с поддержкой Bluetooth Low Energy (BLE 4.0+)
+- **Устройство:** LED-лента с контроллером ELK-BLEDOM / ELK-BLEDOB
+- **Python:** 3.14+ (рекомендуется; скрипт сборки может установить его автоматически через `winget`)
+- **Для музыкального режима:** доступное устройство захвата системного звука (Stereo Mix / Стерео микшер / loopback)
+
+---
+
+## 📦 Установка и запуск
+
+### Способ 1: Запуск из исходников (рекомендуется)
+
+1. Установите **Python 3.14+** (при установке отметьте галочку *Add Python to PATH*).
+2. Клонируйте репозиторий и перейдите в папку проекта:
+   ```powershell
+   git clone https://github.com/Likijihy/Lotus-Lantern-GUI.git
+   cd Lotus-Lantern-GUI
+   ```
+3. Установите зависимости:
+   ```powershell
+   python -m pip install customtkinter bleak sounddevice numpy pywin32 pillow
+   ```
+4. Запустите приложение:
+   ```powershell
+   python main.py
+   ```
+
+### Способ 2: Сборка исполняемого файла (.exe)
+
+Скрипт `build.ps1` автоматизирует установку зависимостей, сборку через PyInstaller и настройку системы.
+
+1. Откройте **PowerShell от имени администратора**.
+2. Перейдите в папку проекта и запустите скрипт сборки:
+   ```powershell
+   # При необходимости разрешите выполнение скриптов в текущей сессии:
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+   .\build.ps1
+   ```
+3. Скрипт автоматически выполнит следующие шаги:
+   - проверит наличие Python 3.14 и при необходимости предложит установить его через `winget`;
+   - установит Python-зависимости (`pyinstaller`, `customtkinter`, `bleak`, `sounddevice`, `numpy`, `pywin32`, `pillow`);
+   - соберёт единый исполняемый файл с помощью PyInstaller;
+   - установит **Visual C++ Redistributable**, если он отсутствует в системе;
+   - настроит и запустит службу Bluetooth (`bthserv`).
+4. После завершения сборки в корне проекта появится папка **`Lotus_Lantern_Installer/`**, содержащая:
+   - **`Lotus Lantern.exe`** — готовое приложение;
+   - **`README.txt`** — краткая инструкция.
+
+---
+
+## 🎵 Настройка музыкального режима
+
+Для работы музыкального режима приложению нужен доступ к системному звуку:
+
+1. Откройте настройки звука Windows (`Win + R` → `mmsys.cpl` → вкладка **Запись**).
+2. Нажмите правой кнопкой мыши на пустом месте и включите отображение отключённых устройств.
+3. Найдите **Стерео микшер (Stereo Mix)** или другое loopback-устройство, нажмите правой кнопкой мыши и выберите **Включить**.
+4. Убедитесь, что устройство доступно для захвата звука.
+5. В приложении выберите режим **«Музыкальный»**, настройте чувствительность и выберите цветовой алгоритм.
+
+---
+
+## 📁 Структура проекта
+
+```text
+Lotus-Lantern-GUI/
+├── main.py               # Главный файл приложения и GUI (CustomTkinter)
+├── build.ps1             # Скрипт сборки .exe и настройки системы (Windows)
+├── icon.ico              # Иконка приложения
+├── Lotus Lantern.spec    # Спецификация PyInstaller
+├── main.spec             # Альтернативная спецификация PyInstaller
+├── LICENSE               # Лицензия MIT
+├── README.md
+├── screenshots/          # Скриншоты интерфейса
+│   ├── ui_main.png
+│   └── ui_colorpicker.png
+└── src/
+    ├── audio_analyzer.py # Захват и частотный анализ звука (sounddevice + numpy)
+    ├── ble_commands.py   # Отправка BLE-команд (цвет, яркость, режимы, скорость)
+    ├── protocol.py       # Формирование пакетов протокола ELK-BLEDOM
+    └── core.py           # Вспомогательный CLI-клиент
 ```
-Run _*Build.ps1*_ as administrator  
-If you did not have python 3.14+ installed, the program will ask you to restart the script file.  
 
-After the build, you will get a new directory **Lotus_Lantern_Installer**,  
-which will contain the following files:
--  **Lotus Lantern.exe**,
--  **README.txt**,
--  **install_dependencies.bat** 
+---
 
-# 🏆 Credits
-Main Developer: SmartyDolla  
-Mod Developere: Likijihy  
+## 🛠️ Технологии и зависимости
 
-BLE Command Logic Inspired By:
+| Библиотека | Назначение |
+| :--- | :--- |
+| [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) | Современный тёмный графический интерфейс |
+| [Pillow](https://python-pillow.org/) | Обработка изображений и иконок (зависимость CustomTkinter / PyInstaller) |
+| [Bleak](https://github.com/hbldh/bleak) | Работа с Bluetooth Low Energy (WinRT) |
+| [sounddevice](https://python-sounddevice.readthedocs.io/) | Захват системного аудио для музыкального режима |
+| [NumPy](https://numpy.org/) | Быстрый частотный анализ (FFT) и математика цветов |
+| [pywin32](https://github.com/mhammond/pywin32) | Интеграция с Windows (обработка завершения работы системы) |
+| [PyInstaller](https://pyinstaller.org/) | Сборка standalone `.exe` |
 
-  [lorgan3/lotus-lantern-client)](https://github.com/lorgan3/lotus-lantern-client)
+---
 
-  [TheSylex/ELK-BLEDOM-bluetooth-led-strip-controller](https://github.com/TheSylex/ELK-BLEDOM-bluetooth-led-strip-controller)
+## 🐛 Решение проблем
 
-BLE Library: [Bleak](https://github.com/hbldh/bleak)
+- **Лента не найдена или не подключается:**
+  - Убедитесь, что Bluetooth включён в Windows.
+  - Проверьте, что лента не подключена к телефону или другому приложению (BLE-контроллеры обычно поддерживают только одно активное подключение).
+  - Перезапустите службу Bluetooth или адаптер в диспетчере устройств.
+- **Не работает музыкальный режим:**
+  - Убедитесь, что включён «Стерео микшер» (Stereo Mix) или другое устройство захвата системного звука.
+  - Проверьте разрешения на доступ к аудиоустройствам в Windows.
+- **Логи приложения:**
+  - Подробные логи сохраняются в `%APPDATA%\Lotus Lantern\app.log`.
+  - Пользовательские настройки хранятся в `%APPDATA%\Lotus Lantern\config.json`.
 
-UI Framework: [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter)
+---
 
-Thanks to the open-source community for making this possible!
+## 🏆 Авторы и благодарности
 
+- **Main Developer:** SmartyDolla
+- **Mod Developer:** Likijihy
+
+**Протокол BLE вдохновлён проектами:**
+- [lorgan3/lotus-lantern-client](https://github.com/lorgan3/lotus-lantern-client)
+- [TheSylex/ELK-BLEDOM-bluetooth-led-strip-controller](https://github.com/TheSylex/ELK-BLEDOM-bluetooth-led-strip-controller)
+
+Спасибо open-source сообществу и авторам используемых библиотек!
+
+---
+
+## 📄 Лицензия
+
+Проект распространяется под лицензией **MIT**.  
+Copyright (c) 2025 Likijihy. Подробности в файле [LICENSE](LICENSE).

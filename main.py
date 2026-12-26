@@ -142,6 +142,10 @@ class BLEApp(ctk.CTk):
         self.sensitivity = 50
         self.color_algorithm = "Общий вайб"
         self.devices = []
+        self.selected_device = None
+        self.selected_device_index = None
+        self._device_buttons = {}
+        self.is_scanning = False
         self.music_mode_active = False
         self.last_music_color = (0, 0, 0)
         self.last_send_time = 0
@@ -256,6 +260,11 @@ class BLEApp(ctk.CTk):
             self.after(0, lambda: self._show_error(data))
 
     def _show_error(self, msg):
+        if hasattr(self, "connect_btn") and self.connect_btn.winfo_exists():
+            self.connect_btn.configure(
+                state="normal" if self.selected_device is not None else "disabled",
+                text="Подключиться"
+            )
         try:
             from tkinter import messagebox
             messagebox.showerror("Ошибка", msg)
@@ -279,15 +288,98 @@ class BLEApp(ctk.CTk):
             except:
                 pass
 
+    def _is_scan_ui_active(self):
+        return (
+            self.winfo_exists()
+            and hasattr(self, "device_list_frame")
+            and self.device_list_frame.winfo_exists()
+            and hasattr(self, "scan_btn")
+            and self.scan_btn.winfo_exists()
+        )
+
+    def _schedule_ui(self, callback):
+        try:
+            if self.winfo_exists():
+                self.after(0, callback)
+        except Exception:
+            pass
+
+    def _show_device_list_placeholder(self, text):
+        ctk.CTkLabel(
+            self.device_list_frame,
+            text=text,
+            font=("Arial", 13),
+            text_color="#888888",
+            justify="center"
+        ).pack(pady=30, padx=10)
+
+    def clear_device_list(self):
+        self.devices = []
+        self.selected_device = None
+        self.selected_device_index = None
+        self._device_buttons = {}
+
+        if hasattr(self, "device_list_frame") and self.device_list_frame.winfo_exists():
+            for widget in self.device_list_frame.winfo_children():
+                widget.destroy()
+            if hasattr(self.device_list_frame, "_parent_canvas"):
+                self.device_list_frame._parent_canvas.yview_moveto(0)
+
+        if hasattr(self, "device_list_header") and self.device_list_header.winfo_exists():
+            self.device_list_header.configure(text="Найденные устройства")
+
+        if hasattr(self, "connect_btn") and self.connect_btn.winfo_exists():
+            self.connect_btn.configure(state="disabled", text="Подключиться")
+
+    def select_device(self, index):
+        if index < 0 or index >= len(self.devices):
+            return
+
+        if self.selected_device_index is not None and self.selected_device_index in self._device_buttons:
+            prev_btn = self._device_buttons[self.selected_device_index]
+            if prev_btn.winfo_exists():
+                prev_btn.configure(
+                    fg_color="#2b2b2b",
+                    hover_color="#383838",
+                    border_color="#2b2b2b",
+                    text_color="#EAEAEA"
+                )
+
+        self.selected_device_index = index
+        self.selected_device = self.devices[index]
+
+        if index in self._device_buttons:
+            btn = self._device_buttons[index]
+            if btn.winfo_exists():
+                btn.configure(
+                    fg_color="#1f538d",
+                    hover_color="#286098",
+                    border_color="#3b8ed0",
+                    text_color="#FFFFFF"
+                )
+
+        if hasattr(self, "connect_btn") and self.connect_btn.winfo_exists():
+            self.connect_btn.configure(state="normal", text="Подключиться")
+
+    def _on_device_double_click(self, index):
+        self.select_device(index)
+        self.connect_device()
+
     def create_scan_ui(self):
         self.clear_window()
+
+        self.devices = []
+        self.selected_device = None
+        self.selected_device_index = None
+        self._device_buttons = {}
+        self.is_scanning = False
 
         title_frame = ctk.CTkFrame(self, fg_color="transparent")
         title_frame.pack(pady=(15, 5))
         ctk.CTkLabel(title_frame, text="Lotus Lantern", font=("Arial", 22, "bold")).pack()
 
         status_frame = ctk.CTkFrame(self, fg_color="transparent")
-        status_frame.pack(pady=(0, 15))
+        status_frame.pack(pady=(0, 12))
         self.status_indicator = ctk.CTkFrame(status_frame, width=12, height=12, corner_radius=6, fg_color="red")
         self.status_indicator.pack(side="left", padx=(0, 10))
         self.status_device = ctk.CTkLabel(status_frame, text="Не подключено", text_color="#AAAAAA", font=("Arial", 13))
@@ -301,15 +393,15 @@ class BLEApp(ctk.CTk):
             hover_color="#36719f",
             command=self.scan_devices
         )
-        self.scan_btn.pack(pady=12, padx=30, fill="x")
+        self.scan_btn.pack(pady=(8, 12), padx=30, fill="x")
 
-        self.device_menu = ctk.CTkOptionMenu(
+        self.device_list_header = ctk.CTkLabel(
             self,
-            values=["Нет устройств"],
-            font=("Arial", 13),
-            dropdown_font=("Arial", 13)
+            text="Найденные устройства",
+            font=("Arial", 13, "bold"),
+            text_color="#CCCCCC"
         )
-        self.device_menu.pack(pady=12, padx=30, fill="x")
+        self.device_list_header.pack(anchor="w", padx=32, pady=(0, 4))
 
         self.connect_btn = ctk.CTkButton(
             self, text="Подключиться",
@@ -320,7 +412,19 @@ class BLEApp(ctk.CTk):
             hover_color="#4a6b82",
             command=self.connect_device
         )
-        self.connect_btn.pack(pady=12, padx=30, fill="x")
+        self.connect_btn.pack(side="bottom", pady=(12, 20), padx=30, fill="x")
+
+        self.device_list_frame = ctk.CTkScrollableFrame(
+            self,
+            height=260,
+            fg_color="#1e1e1e",
+            corner_radius=10,
+            border_width=1,
+            border_color="#333333"
+        )
+        self.device_list_frame.pack(fill="both", expand=True, padx=30, pady=(0, 5))
+
+        self._show_device_list_placeholder("Нажмите «Сканировать» для поиска устройств")
 
     def create_control_ui(self):
         self.clear_window()
@@ -478,31 +582,88 @@ class BLEApp(ctk.CTk):
             self.ble.queue_send(send_mode, mode)
 
     def scan_devices(self):
-        self.device_menu.configure(values=["Сканирование..."])
+        if self.is_scanning:
+            return
+        self.is_scanning = True
+
+        self.clear_device_list()
+        self._show_device_list_placeholder("⏳ Поиск устройств...")
+        self.scan_btn.configure(state="disabled", text="⏳ Сканирование...")
+
         asyncio.run_coroutine_threadsafe(self._scan_async(), loop)
 
     async def _scan_async(self):
         try:
-            self.devices = await BleakScanner.discover()
-            names = [d.name or d.address for d in self.devices] or ["Нет устройств"]
-            self.device_menu.configure(values=names)
-            self.device_menu.set(names[0])
-            self.connect_btn.configure(state="normal" if self.devices else "disabled")
+            devices = await BleakScanner.discover()
+            self._schedule_ui(lambda found=devices: self._on_scan_complete(found))
         except Exception as e:
             logging.error(f"Scan failed: {e}")
-            self.after(0, lambda: self._show_error(f"Сканирование не удалось: {e}"))
+            self._schedule_ui(lambda err=str(e): self._on_scan_error(err))
+
+    def _on_scan_complete(self, devices):
+        if not self._is_scan_ui_active():
+            return
+
+        self.is_scanning = False
+        self.clear_device_list()
+        self.scan_btn.configure(state="normal", text="🔄 Сканировать")
+
+        if not devices:
+            self._show_device_list_placeholder("Устройства не найдены")
+            return
+
+        sorted_devices = sorted(
+            devices,
+            key=lambda d: (0 if (d.name or "").strip() else 1, (d.name or d.address).lower())
+        )
+        self.devices = sorted_devices
+        self.device_list_header.configure(text=f"Найденные устройства ({len(sorted_devices)})")
+
+        for idx, device in enumerate(sorted_devices):
+            name = (device.name or "").strip()
+            display_text = f"{name}\n{device.address}" if name else f"Неизвестное устройство\n{device.address}"
+
+            btn = ctk.CTkButton(
+                self.device_list_frame,
+                text=display_text,
+                anchor="w",
+                height=44,
+                corner_radius=8,
+                border_width=1,
+                border_color="#2b2b2b",
+                font=("Arial", 13),
+                fg_color="#2b2b2b",
+                hover_color="#383838",
+                text_color="#EAEAEA",
+                command=lambda i=idx: self.select_device(i)
+            )
+            btn.pack(fill="x", padx=4, pady=4)
+            btn.bind("<Double-Button-1>", lambda _event, i=idx: self._on_device_double_click(i))
+            self._device_buttons[idx] = btn
+
+    def _on_scan_error(self, error_msg):
+        if not self._is_scan_ui_active():
+            return
+
+        self.is_scanning = False
+        self.clear_device_list()
+        self.scan_btn.configure(state="normal", text="🔄 Сканировать")
+        self._show_device_list_placeholder("Ошибка при сканировании")
+        self._show_error(f"Сканирование не удалось: {error_msg}")
 
     def connect_device(self):
+        if self.selected_device is None:
+            return
         try:
-            values = self.device_menu.cget("values")
-            name = self.device_menu.get()
-            if name in values:
-                index = values.index(name)
-                if index < len(self.devices):
-                    device = self.devices[index]
-                    self.ble.queue_connect(device)
+            self.connect_btn.configure(state="disabled", text="Подключение...")
+            self.ble.queue_connect(self.selected_device)
         except Exception as e:
             logging.error(f"Connect error: {e}")
+            if hasattr(self, "connect_btn") and self.connect_btn.winfo_exists():
+                self.connect_btn.configure(
+                    state="normal" if self.selected_device is not None else "disabled",
+                    text="Подключиться"
+                )
 
     def disconnect_device(self):
         self.save_settings()
